@@ -1,0 +1,10 @@
+{
+  "name": "GardenDesigner — Návrh zahrady 1:100",
+  "short_name": "GardenDesigner",
+  "description": "Jednoduchý 2D plánovač zahrady na čtvercové síti (1 čtverec = 1 × 1 m).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f2ec",
+  "theme_color": "#2f5d46",
+  "orientation": "landscape"
+}

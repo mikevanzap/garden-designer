@@ -1,0 +1,15 @@
+# Citlivé soubory
+*.env
+.env*
+
+# Budoucí build / závislosti
+node_modules/
+dist/
+build/
+
+# OS & editor
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
