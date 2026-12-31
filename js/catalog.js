@@ -48,17 +48,29 @@ window.GD_FLOWER_PALETTES = [
   }
 ];
 
+window.GD_ZONE_COLORS = [
+  { id: 'sky',    hex: '#0284c7', name: { cs: 'Modrá (vítr / vlhko)', en: 'Blue (wind / wet)' } },
+  { id: 'teal',   hex: '#0d9488', name: { cs: 'Tyrkysová', en: 'Teal' } },
+  { id: 'green',  hex: '#16a34a', name: { cs: 'Zelená (pěkný výhled)', en: 'Green (nice view)' } },
+  { id: 'amber',  hex: '#eab308', name: { cs: 'Žlutá (slunce)', en: 'Yellow (sun)' } },
+  { id: 'ochre',  hex: '#b4832c', name: { cs: 'Okrová (sucho)', en: 'Ochre (dry)' } },
+  { id: 'orange', hex: '#ea580c', name: { cs: 'Oranžová (teplo)', en: 'Orange (warm)' } },
+  { id: 'red',    hex: '#dc2626', name: { cs: 'Červená (hluk / clona)', en: 'Red (noise / screen)' } },
+  { id: 'purple', hex: '#9333ea', name: { cs: 'Fialová (zóna)', en: 'Purple (zone)' } },
+  { id: 'slate',  hex: '#475569', name: { cs: 'Šedá (stín)', en: 'Slate (shade)' } }
+];
+
 window.GD_CATEGORIES = [
-  { id: 'custom', i18nKey: 'catCustom' },
-  { id: 'fireSeating', i18nKey: 'catFireSeating' },
-  { id: 'water', i18nKey: 'catWater' },
-  { id: 'bedsUtility', i18nKey: 'catBedsUtility' },
-  { id: 'parking', i18nKey: 'catParking' },
-  { id: 'kids', i18nKey: 'catKids' },
-  { id: 'trees', i18nKey: 'catTrees' },
-  { id: 'fencesPaths', i18nKey: 'catFencesPaths' },
-  { id: 'terrainZones', i18nKey: 'catTerrainZones' },
-  { id: 'markers', i18nKey: 'catMarkers' }
+  { id: 'custom', i18nKey: 'catCustom', icon: '★' },
+  { id: 'siteAnalysis', i18nKey: 'catSiteAnalysis', icon: '🧭' },
+  { id: 'terrainOrientation', i18nKey: 'catTerrainOrientation', icon: '⛰' },
+  { id: 'fencesPaths', i18nKey: 'catFencesPaths', icon: '🧱' },
+  { id: 'fireSeating', i18nKey: 'catFireSeating', icon: '🪑' },
+  { id: 'water', i18nKey: 'catWater', icon: '💧' },
+  { id: 'trees', i18nKey: 'catTrees', icon: '🌳' },
+  { id: 'bedsUtility', i18nKey: 'catBedsUtility', icon: '🌱' },
+  { id: 'kids', i18nKey: 'catKids', icon: '🛝' },
+  { id: 'parking', i18nKey: 'catParking', icon: '🚗' }
 ];
 
 window.GD_LINE_PRESETS = [
@@ -77,8 +89,8 @@ window.GD_RECT_PRESETS = [
   { id: 'terrace', i18nKey: 'rectTerrace', fill: '#e6d3b8', stroke: '#7c5d3b', strokeWidth: 0.10, pattern: 'deck', defaultLabel: { cs: 'Terasa', en: 'Terrace' } },
   { id: 'paved', i18nKey: 'rectPaved', fill: '#dcdcd7', stroke: '#6b6f6c', strokeWidth: 0.08, pattern: 'grid', defaultLabel: { cs: 'Zpevněná plocha', en: 'Paved Area' } },
   { id: 'lawn', i18nKey: 'rectLawn', fill: '#d6e6cf', stroke: '#4d7c57', strokeWidth: 0.08, pattern: 'none', defaultLabel: { cs: 'Záhon / Trávník', en: 'Lawn / Bed' } },
-  { id: 'wet', i18nKey: 'rectWet', fill: '#cfe4ee', stroke: '#3a7ca5', strokeWidth: 0.08, pattern: 'wet', defaultLabel: { cs: 'Zamokřené místo', en: 'Wet Area' } },
-  { id: 'dry', i18nKey: 'rectDry', fill: '#f2e6c9', stroke: '#a98541', strokeWidth: 0.08, pattern: 'dry', defaultLabel: { cs: 'Suché místo', en: 'Dry Area' } }
+  { id: 'wet', i18nKey: 'rectWet', fill: '#cfe4ee', stroke: '#3a7ca5', strokeWidth: 0.08, pattern: 'wet', defaultOpacity: 0.5, defaultLabel: { cs: 'Zamokřené místo', en: 'Wet Area' } },
+  { id: 'dry', i18nKey: 'rectDry', fill: '#f2e6c9', stroke: '#a98541', strokeWidth: 0.08, pattern: 'dry', defaultOpacity: 0.5, defaultLabel: { cs: 'Suché místo', en: 'Dry Area' } }
 ];
 
 // Helper: each item defines an SVG drawing inside viewBox="0 0 100 100" (or custom aspect viewBox matching w:h)
@@ -937,11 +949,315 @@ window.GD_CATALOG = [
     }
   },
 
-  // ── TERRAIN & SITE ZONES (JAK ZAKRESLOVAT #4, #5, #8, #9, #10) ──
+  // ── SITE ANALYSIS / MICROCLIMATE ZONES (custom color + default 50% opacity) ──
+  {
+    id: 'zone-wind',
+    num: 'A1',
+    category: 'siteAnalysis',
+    name: { cs: 'Vítr (směr větru)', en: 'Wind Direction' },
+    desc: { cs: '5 × 3 m (otočný, šipky)', en: '5 × 3 m (rotatable arrows)' },
+    w: 5, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#0284c7',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#0284c7') : '#1e2420';
+      const fillBg = colored ? col : '#e2e8f0';
+      const clipId = nextClipId('zwnd');
+      const arrows = [];
+      const rowStep = 14;
+      const colStep = 30;
+      const rows = Math.max(1, Math.floor((H - 8) / rowStep));
+      const startY = (H - (rows - 1) * rowStep) / 2;
+      for (let r = 0; r < rows; r++) {
+        const y = startY + r * rowStep;
+        const xOff = (r % 2) * (colStep * 0.45);
+        for (let x = 6 + xOff; x < W - 14; x += colStep) {
+          const xEnd = Math.min(W - 5, x + 21);
+          const len = xEnd - x;
+          if (len < 11) continue;
+          const mid = x + len * 0.45;
+          arrows.push(`
+            <path d="M ${x.toFixed(1)} ${y.toFixed(1)} Q ${(x + len * 0.25).toFixed(1)} ${(y - 2.4).toFixed(1)} ${mid.toFixed(1)} ${y.toFixed(1)} T ${(xEnd - 4.5).toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.45" stroke-linecap="round"/>
+            <polygon points="${xEnd.toFixed(1)},${y.toFixed(1)} ${(xEnd - 5.5).toFixed(1)},${(y - 3.0).toFixed(1)} ${(xEnd - 5.5).toFixed(1)},${(y + 3.0).toFixed(1)}" fill="${col}"/>
+          `);
+        }
+      }
+      if (arrows.length === 0) {
+        const y = H / 2;
+        arrows.push(`
+          <line x1="4" y1="${y.toFixed(1)}" x2="${Math.max(8, W - 7).toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-linecap="round"/>
+          <polygon points="${(W - 3).toFixed(1)},${y.toFixed(1)} ${(W - 8).toFixed(1)},${(y - 2.8).toFixed(1)} ${(W - 8).toFixed(1)},${(y + 2.8).toFixed(1)}" fill="${col}"/>
+        `);
+      }
+      return `
+        <defs><clipPath id="${clipId}"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4"/></clipPath></defs>
+        <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4" fill="${fillBg}" fill-opacity="${colored ? '0.32' : '0.45'}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 3"/>
+        <g clip-path="url(#${clipId})">${arrows.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-view',
+    num: 'A2',
+    category: 'siteAnalysis',
+    name: { cs: 'Výhled / Průhled', en: 'View / Sightline' },
+    desc: { cs: '5 × 2,5 m (směr výhledu)', en: '5 × 2.5 m (sightline)' },
+    w: 5, h: 2.5, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#16a34a',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#16a34a') : '#1e2420';
+      const fillBg = colored ? col : '#e2e8f0';
+      const clipId = nextClipId('zvw');
+      const rays = [];
+      const rowStep = 14;
+      const rows = Math.max(1, Math.floor((H - 8) / rowStep));
+      const startY = (H - (rows - 1) * rowStep) / 2;
+      const eyeX = Math.min(14, W * 0.16);
+      for (let r = 0; r < rows; r++) {
+        const y = startY + r * rowStep;
+        const x0 = Math.min(eyeX + 9, W * 0.25);
+        const x1 = W - 6;
+        if (x1 > x0 + 8) {
+          rays.push(`<line x1="${x0.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x1 - 5).toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.35" stroke-dasharray="7 3.5" stroke-linecap="round"/>`);
+          // Repeating chevrons along sightline
+          for (let cx = x0 + 16; cx < x1 - 12; cx += 24) {
+            rays.push(`<polyline points="${(cx - 3.5).toFixed(1)},${(y - 3).toFixed(1)} ${cx.toFixed(1)},${y.toFixed(1)} ${(cx - 3.5).toFixed(1)},${(y + 3).toFixed(1)}" fill="none" stroke="${col}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>`);
+          }
+          rays.push(`<polygon points="${x1.toFixed(1)},${y.toFixed(1)} ${(x1 - 6).toFixed(1)},${(y - 3.2).toFixed(1)} ${(x1 - 6).toFixed(1)},${(y + 3.2).toFixed(1)}" fill="${col}"/>`);
+        }
+      }
+      const cy = H / 2;
+      const eyeIcon = W >= 36 ? `
+        <path d="M ${(eyeX - 7).toFixed(1)} ${cy.toFixed(1)} Q ${eyeX.toFixed(1)} ${(cy - 6).toFixed(1)} ${(eyeX + 7).toFixed(1)} ${cy.toFixed(1)} Q ${eyeX.toFixed(1)} ${(cy + 6).toFixed(1)} ${(eyeX - 7).toFixed(1)} ${cy.toFixed(1)} Z" fill="#ffffff" fill-opacity="0.85" stroke="${col}" stroke-width="1.35"/>
+        <circle cx="${eyeX.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.4" fill="${col}"/>
+      ` : '';
+      return `
+        <defs><clipPath id="${clipId}"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4"/></clipPath></defs>
+        <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4" fill="${fillBg}" fill-opacity="${colored ? '0.30' : '0.40'}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 3"/>
+        <g clip-path="url(#${clipId})">${rays.join('')}${eyeIcon}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-shade-rect',
+    num: 'A3',
+    category: 'siteAnalysis',
+    name: { cs: 'Stín (obdélník)', en: 'Shaded Area (Rect)' },
+    desc: { cs: '5 × 3 m (natahovací)', en: '5 × 3 m (resizable)' },
+    w: 5, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#475569',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#475569') : '#1e2420';
+      const fillBg = colored ? col : '#e2e8f0';
+      const clipId = nextClipId('zshr');
+      const lines = [];
+      for (let x = -H; x < W + H; x += 7) {
+        lines.push(`<line x1="${x.toFixed(1)}" y1="${H}" x2="${(x + H).toFixed(1)}" y2="0" stroke="${col}" stroke-width="1.05" opacity="0.72"/>`);
+      }
+      return `
+        <defs><clipPath id="${clipId}"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="2"/></clipPath></defs>
+        <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="2" fill="${fillBg}" fill-opacity="${colored ? '0.36' : '0.48'}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 3"/>
+        <g clip-path="url(#${clipId})">${lines.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-shade',
+    num: 'A4',
+    category: 'siteAnalysis',
+    name: { cs: 'Stín (kruh / ovál)', en: 'Shaded Area (Oval)' },
+    desc: { cs: '4 × 3 m (natahovací)', en: '4 × 3 m (resizable)' },
+    w: 4, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#475569',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#475569') : '#1e2420';
+      const fillBg = colored ? col : '#e2e8f0';
+      const clipId = nextClipId('zsh');
+      const lines = [];
+      for (let x = -H; x < W + H; x += 7) {
+        lines.push(`<line x1="${x.toFixed(1)}" y1="${H}" x2="${(x + H).toFixed(1)}" y2="0" stroke="${col}" stroke-width="1.05" opacity="0.72"/>`);
+      }
+      return `
+        <defs><clipPath id="${clipId}"><ellipse cx="${W / 2}" cy="${H / 2}" rx="${W * 0.47}" ry="${H * 0.46}"/></clipPath></defs>
+        <ellipse cx="${W / 2}" cy="${H / 2}" rx="${W * 0.47}" ry="${H * 0.46}" fill="${fillBg}" fill-opacity="${colored ? '0.36' : '0.48'}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 3"/>
+        <g clip-path="url(#${clipId})">${lines.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-sun-area',
+    num: 'A5',
+    category: 'siteAnalysis',
+    name: { cs: 'Slunné místo (výhřevné)', en: 'Sunny / Warm Area' },
+    desc: { cs: '4 × 3 m (natahovací)', en: '4 × 3 m (resizable)' },
+    w: 4, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#eab308',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#eab308') : '#1e2420';
+      const fillBg = colored ? col : '#f8fafc';
+      const clipId = nextClipId('zsun');
+      const cx = W / 2, cy = H / 2;
+      const r = Math.min(W, H) * 0.16;
+      const rays = Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        const x1 = cx + Math.cos(a) * (r + 2.5);
+        const y1 = cy + Math.sin(a) * (r + 2.5);
+        const x2 = cx + Math.cos(a) * (r + 7.5);
+        const y2 = cy + Math.sin(a) * (r + 7.5);
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-linecap="round"/>`;
+      }).join('');
+      const marks = [];
+      for (let y = 10; y < H - 8; y += 18) {
+        for (let x = 10; x < W - 8; x += 18) {
+          if (Math.hypot(x - cx, y - cy) < r + 11) continue;
+          marks.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.2" fill="${col}" opacity="0.65"/>`);
+        }
+      }
+      return `
+        <defs><clipPath id="${clipId}"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="8"/></clipPath></defs>
+        <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="8" fill="${fillBg}" fill-opacity="${colored ? '0.38' : '0.35'}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 3"/>
+        <g clip-path="url(#${clipId})">
+          ${marks.join('')}
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${colored ? col : '#ffffff'}" fill-opacity="0.7" stroke="${col}" stroke-width="1.4"/>
+          ${rays}
+        </g>
+      `;
+    }
+  },
+  {
+    id: 'zone-dry',
+    num: 'A6',
+    category: 'siteAnalysis',
+    name: { cs: 'Suché místo', en: 'Dry Area' },
+    desc: { cs: '5 × 3 m (tečkované)', en: '5 × 3 m (stippled)' },
+    w: 5, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#b4832c',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#b4832c') : '#1e2420';
+      const fillBg = colored ? col : '#f1f5f9';
+      const blob = `M ${W * 0.12} ${H * 0.28} C ${W * 0.32} ${H * 0.04}, ${W * 0.78} ${H * 0.12}, ${W * 0.86} ${H * 0.36} C ${W * 0.92} ${H * 0.58}, ${W * 0.76} ${H * 0.92}, ${W * 0.46} ${H * 0.90} C ${W * 0.20} ${H * 0.88}, ${W * 0.04} ${H * 0.66}, ${W * 0.12} ${H * 0.28} Z`;
+      const clipId = nextClipId('zdry');
+      const dots = [];
+      let row = 0;
+      for (let y = 7; y < H - 5; y += 10) {
+        const xOff = (row % 2) * 5.5;
+        for (let x = 7 + xOff; x < W - 5; x += 11) {
+          dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.45" fill="${col}"/>`);
+        }
+        row++;
+      }
+      return `
+        <defs><clipPath id="${clipId}"><path d="${blob}"/></clipPath></defs>
+        <path d="${blob}" fill="${fillBg}" fill-opacity="${colored ? '0.35' : '0.45'}" stroke="${col}" stroke-width="1.5"/>
+        <g clip-path="url(#${clipId})">${dots.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-wet',
+    num: 'A7',
+    category: 'siteAnalysis',
+    name: { cs: 'Vlhké / zamokřené místo', en: 'Wet / Moist Area' },
+    desc: { cs: '5 × 3 m (šrafované)', en: '5 × 3 m (dashed)' },
+    w: 5, h: 3, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#0284c7',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#0284c7') : '#1e2420';
+      const fillBg = colored ? col : '#f1f5f9';
+      const blob = `M ${W * 0.16} ${H * 0.24} C ${W * 0.36} ${H * 0.04}, ${W * 0.74} ${H * 0.06}, ${W * 0.88} ${H * 0.32} C ${W * 0.98} ${H * 0.58}, ${W * 0.82} ${H * 0.94}, ${W * 0.52} ${H * 0.92} C ${W * 0.24} ${H * 0.90}, ${W * 0.02} ${H * 0.74}, ${W * 0.06} ${H * 0.46} C ${W * 0.08} ${H * 0.34}, ${W * 0.10} ${H * 0.30}, ${W * 0.16} ${H * 0.24} Z`;
+      const clipId = nextClipId('zw');
+      const dashes = [];
+      let row = 0;
+      for (let y = 8; y <= H - 6; y += 8.5) {
+        const dashOff = (row % 2) * 6;
+        dashes.push(`<line x1="2" y1="${y.toFixed(1)}" x2="${(W - 2).toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.25" stroke-dasharray="10 5 5 5" stroke-dashoffset="${dashOff}" stroke-linecap="round"/>`);
+        row++;
+      }
+      return `
+        <defs><clipPath id="${clipId}"><path d="${blob}"/></clipPath></defs>
+        <path d="${blob}" fill="${fillBg}" fill-opacity="${colored ? '0.35' : '0.45'}" stroke="${col}" stroke-width="1.5"/>
+        <g clip-path="url(#${clipId})">${dashes.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-noise',
+    num: 'A8',
+    category: 'siteAnalysis',
+    name: { cs: 'Hluk / Rušná zóna', en: 'Noise / Disturbance Zone' },
+    desc: { cs: '5 × 2 m (silnice, clona)', en: '5 × 2 m (road, screening)' },
+    w: 5, h: 2, keepRatio: false, dynamicScale: true,
+    supportsCustomColor: true,
+    defaultColor: '#dc2626',
+    defaultOpacity: 0.5,
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#dc2626') : '#1e2420';
+      const fillBg = colored ? col : '#e2e8f0';
+      const clipId = nextClipId('znse');
+      const waves = [];
+      const rowStep = 13;
+      const rows = Math.max(1, Math.floor((H - 8) / rowStep));
+      const startY = (H - (rows - 1) * rowStep) / 2;
+      for (let r = 0; r < rows; r++) {
+        const y = startY + r * rowStep;
+        let d = `M 4 ${y.toFixed(1)}`;
+        let flip = 1;
+        for (let x = 12; x < W - 4; x += 8) {
+          d += ` Q ${(x - 4).toFixed(1)} ${(y - 3.2 * flip).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+          flip *= -1;
+        }
+        waves.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.35" stroke-linecap="round"/>`);
+      }
+      return `
+        <defs><clipPath id="${clipId}"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4"/></clipPath></defs>
+        <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="4" fill="${fillBg}" fill-opacity="${colored ? '0.28' : '0.42'}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <g clip-path="url(#${clipId})">${waves.join('')}</g>
+      `;
+    }
+  },
+  {
+    id: 'zone-sun-path',
+    num: 'A9',
+    category: 'siteAnalysis',
+    name: { cs: 'Oslunění / Dráha slunce', en: 'Sun Path / Exposure' },
+    desc: { cs: '5 × 4 m', en: '5 × 4 m' },
+    w: 5, h: 4, keepRatio: true,
+    renderSvg: (W, H, colored) => {
+      const cx = W / 2, cy = H / 2;
+      const rx = W * 0.40, ry = H * 0.36;
+      const sunX = cx + rx * 0.72, sunY = cy - ry * 0.75;
+      return `
+        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#1e2420" stroke-width="1.2"/>
+        <path d="M ${cx - rx * 0.85} ${cy - ry * 0.25} A ${rx * 0.95} ${ry * 0.95} 0 0 1 ${cx + rx * 0.85} ${cy - ry * 0.25}" fill="none" stroke="${colored ? '#d97706' : '#1e2420'}" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <circle cx="${sunX}" cy="${sunY}" r="5" fill="${colored ? '#fbbf24' : '#ffffff'}" stroke="#1e2420" stroke-width="1.2"/>
+        <text x="${cx}" y="${cy - ry - 4}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">S</text>
+        <text x="${cx}" y="${cy + ry + 9}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">J</text>
+        <text x="${cx - rx - 7}" y="${cy + 3}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">Z</text>
+        <text x="${cx + rx + 7}" y="${cy + 3}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">V</text>
+        <circle cx="${cx}" cy="${cy}" r="6" fill="#1e2420"/>
+        <path d="M ${cx} ${cy - 6} A 6 6 0 0 0 ${cx} ${cy + 6} Z" fill="#ffffff" stroke="#1e2420" stroke-width="1"/>
+      `;
+    }
+  },
+
+  // ── TERRAIN & ORIENTATION ──
   {
     id: 'terrain-slope',
     num: 'Z4',
-    category: 'terrainZones',
+    category: 'terrainOrientation',
     name: { cs: 'Značení svahu', en: 'Slope Marking' },
     desc: { cs: '6 × 2 m (natahovací)', en: '6 × 2 m (resizable)' },
     w: 6, h: 2, keepRatio: false, dynamicScale: true,
@@ -955,9 +1271,9 @@ window.GD_CATALOG = [
         idx++;
       }
       return `
-        <rect x="2" y="4" width="${W-4}" height="${H-7}" fill="${colored ? 'rgba(218, 206, 184, 0.35)' : 'none'}" stroke="none"/>
-        <line x1="2" y1="4" x2="${W-2}" y2="4" stroke="#1e2420" stroke-width="1.6"/>
-        <line x1="2" y1="${H-3}" x2="${W-2}" y2="${H-3}" stroke="#1e2420" stroke-width="0.9" stroke-dasharray="4 3"/>
+        <rect x="2" y="4" width="${W - 4}" height="${H - 7}" fill="${colored ? 'rgba(218, 206, 184, 0.35)' : 'none'}" stroke="none"/>
+        <line x1="2" y1="4" x2="${W - 2}" y2="4" stroke="#1e2420" stroke-width="1.6"/>
+        <line x1="2" y1="${H - 3}" x2="${W - 2}" y2="${H - 3}" stroke="#1e2420" stroke-width="0.9" stroke-dasharray="4 3"/>
         ${ticks.join('')}
       `;
     }
@@ -965,137 +1281,55 @@ window.GD_CATALOG = [
   {
     id: 'terrain-mound',
     num: 'Z5',
-    category: 'terrainZones',
+    category: 'terrainOrientation',
     name: { cs: 'Terénní modelace (vrstevnice)', en: 'Terrain Modeling (Contours)' },
     desc: { cs: '6 × 4 m', en: '6 × 4 m' },
     w: 6, h: 4, keepRatio: false,
     renderSvg: (W, H, colored) => {
       const cx = W / 2, cy = H / 2;
       return `
-        <ellipse cx="${cx}" cy="${cy}" rx="${W*0.46}" ry="${H*0.44}" fill="${colored ? '#e5ead8' : '#ffffff'}" fill-opacity="${colored ? '0.65' : '0.6'}" stroke="#1e2420" stroke-width="1.3"/>
-        <ellipse cx="${cx}" cy="${cy}" rx="${W*0.33}" ry="${H*0.31}" fill="${colored ? '#d5e0c2' : 'none'}" fill-opacity="0.55" stroke="#1e2420" stroke-width="1.1" stroke-dasharray="5 3"/>
-        <ellipse cx="${cx}" cy="${cy}" rx="${W*0.19}" ry="${H*0.17}" fill="${colored ? '#c4d4ac' : 'none'}" fill-opacity="0.55" stroke="#1e2420" stroke-width="1.0" stroke-dasharray="3 2.5"/>
-        <text x="${cx}" y="${cy + H*0.21}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,75</text>
-        <text x="${cx}" y="${cy + H*0.34}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,50</text>
-        <text x="${cx}" y="${cy + H*0.47}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,25</text>
+        <ellipse cx="${cx}" cy="${cy}" rx="${W * 0.46}" ry="${H * 0.44}" fill="${colored ? '#e5ead8' : '#ffffff'}" fill-opacity="${colored ? '0.65' : '0.6'}" stroke="#1e2420" stroke-width="1.3"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${W * 0.33}" ry="${H * 0.31}" fill="${colored ? '#d5e0c2' : 'none'}" fill-opacity="0.55" stroke="#1e2420" stroke-width="1.1" stroke-dasharray="5 3"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${W * 0.19}" ry="${H * 0.17}" fill="${colored ? '#c4d4ac' : 'none'}" fill-opacity="0.55" stroke="#1e2420" stroke-width="1.0" stroke-dasharray="3 2.5"/>
+        <text x="${cx}" y="${cy + H * 0.21}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,75</text>
+        <text x="${cx}" y="${cy + H * 0.34}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,50</text>
+        <text x="${cx}" y="${cy + H * 0.47}" text-anchor="middle" font-size="6.5" font-family="sans-serif" fill="#1e2420">0,25</text>
       `;
     }
   },
-  {
-    id: 'zone-wet',
-    num: 'Z8',
-    category: 'terrainZones',
-    name: { cs: 'Zamokřené místo', en: 'Wet / Boggy Area' },
-    desc: { cs: '5 × 3 m', en: '5 × 3 m' },
-    w: 5, h: 3, keepRatio: false,
-    renderSvg: (W, H, colored) => {
-      const blob = `M ${W*0.16} ${H*0.24} C ${W*0.36} ${H*0.04}, ${W*0.74} ${H*0.06}, ${W*0.88} ${H*0.32} C ${W*0.98} ${H*0.58}, ${W*0.82} ${H*0.94}, ${W*0.52} ${H*0.92} C ${W*0.24} ${H*0.90}, ${W*0.02} ${H*0.74}, ${W*0.06} ${H*0.46} C ${W*0.08} ${H*0.34}, ${W*0.10} ${H*0.30}, ${W*0.16} ${H*0.24} Z`;
-      const clipId = nextClipId('zw');
-      const dashes = [];
-      for (let y = H * 0.22; y <= H * 0.82; y += H * 0.14) {
-        dashes.push(`<line x1="${W*0.10}" y1="${y.toFixed(1)}" x2="${W*0.90}" y2="${y.toFixed(1)}" stroke="${colored ? '#2d6a8e' : '#1e2420'}" stroke-width="1.1" stroke-dasharray="9 4 5 4" stroke-linecap="round"/>`);
-      }
-      return `
-        <defs><clipPath id="${clipId}"><path d="${blob}"/></clipPath></defs>
-        <path d="${blob}" fill="${colored ? '#cfe4ee' : '#ffffff'}" fill-opacity="0.75" stroke="${colored ? '#2d6a8e' : '#1e2420'}" stroke-width="1.3"/>
-        <g clip-path="url(#${clipId})">${dashes.join('')}</g>
-      `;
-    }
-  },
-  {
-    id: 'zone-dry',
-    num: 'Z9',
-    category: 'terrainZones',
-    name: { cs: 'Suché místo', en: 'Dry Area' },
-    desc: { cs: '5 × 3 m', en: '5 × 3 m' },
-    w: 5, h: 3, keepRatio: false,
-    renderSvg: (W, H, colored) => {
-      const blob = `M ${W*0.12} ${H*0.28} C ${W*0.32} ${H*0.04}, ${W*0.78} ${H*0.12}, ${W*0.86} ${H*0.36} C ${W*0.92} ${H*0.58}, ${W*0.76} ${H*0.92}, ${W*0.46} ${H*0.90} C ${W*0.20} ${H*0.88}, ${W*0.04} ${H*0.66}, ${W*0.12} ${H*0.28} Z`;
-      const dots = [
-        [0.24, 0.34], [0.40, 0.26], [0.58, 0.32], [0.74, 0.42],
-        [0.30, 0.54], [0.48, 0.48], [0.64, 0.58], [0.22, 0.68],
-        [0.42, 0.72], [0.60, 0.76], [0.76, 0.66], [0.52, 0.20]
-      ].map(([px, py]) => `<circle cx="${(W*px).toFixed(1)}" cy="${(H*py).toFixed(1)}" r="1.4" fill="${colored ? '#9a7530' : '#1e2420'}"/>`).join('');
-      return `
-        <path d="${blob}" fill="${colored ? '#f3e7c9' : '#ffffff'}" fill-opacity="0.75" stroke="${colored ? '#9a7530' : '#1e2420'}" stroke-width="1.3"/>
-        ${dots}
-      `;
-    }
-  },
-  {
-    id: 'zone-sun-path',
-    num: 'Z10',
-    category: 'terrainZones',
-    name: { cs: 'Oslunění / Dráha slunce', en: 'Sun Path / Exposure' },
-    desc: { cs: '5 × 4 m', en: '5 × 4 m' },
-    w: 5, h: 4, keepRatio: true,
-    renderSvg: (W, H, colored) => {
-      const cx = W / 2, cy = H / 2;
-      const rx = W * 0.40, ry = H * 0.36;
-      const sunX = cx + rx * 0.72, sunY = cy - ry * 0.75;
-      return `
-        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#1e2420" stroke-width="1.2"/>
-        <path d="M ${cx - rx*0.85} ${cy - ry*0.25} A ${rx*0.95} ${ry*0.95} 0 0 1 ${cx + rx*0.85} ${cy - ry*0.25}" fill="none" stroke="${colored ? '#d97706' : '#1e2420'}" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <circle cx="${sunX}" cy="${sunY}" r="5" fill="${colored ? '#fbbf24' : '#ffffff'}" stroke="#1e2420" stroke-width="1.2"/>
-        <text x="${cx}" y="${cy - ry - 4}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">S</text>
-        <text x="${cx}" y="${cy + ry + 9}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">J</text>
-        <text x="${cx - rx - 7}" y="${cy + 3}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">Z</text>
-        <text x="${cx + rx + 7}" y="${cy + 3}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">V</text>
-        <circle cx="${cx}" cy="${cy}" r="6" fill="#1e2420"/>
-        <path d="M ${cx} ${cy - 6} A 6 6 0 0 0 ${cx} ${cy + 6} Z" fill="#ffffff" stroke="#1e2420" stroke-width="1"/>
-      `;
-    }
-  },
-  {
-    id: 'zone-shade',
-    num: 'Z10b',
-    category: 'terrainZones',
-    name: { cs: 'Zastíněné místo (stín)', en: 'Shaded Area' },
-    desc: { cs: '4 × 3 m', en: '4 × 3 m' },
-    w: 4, h: 3, keepRatio: false,
-    renderSvg: (W, H, colored) => {
-      const clipId = nextClipId('zsh');
-      const lines = [];
-      for (let x = -H; x < W + H; x += 6) {
-        lines.push(`<line x1="${x}" y1="${H}" x2="${x + H}" y2="0" stroke="${colored ? '#475569' : '#1e2420'}" stroke-width="0.9" opacity="0.55"/>`);
-      }
-      return `
-        <defs><clipPath id="${clipId}"><ellipse cx="${W/2}" cy="${H/2}" rx="${W*0.46}" ry="${H*0.44}"/></clipPath></defs>
-        <ellipse cx="${W/2}" cy="${H/2}" rx="${W*0.46}" ry="${H*0.44}" fill="${colored ? '#cbd5e1' : '#f1f1f1'}" fill-opacity="0.55" stroke="#1e2420" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <g clip-path="url(#${clipId})">${lines.join('')}</g>
-      `;
-    }
-  },
-
-  // ── ORIENTATION & MARKERS ──
   {
     id: 'compass-north',
     num: 'N',
-    category: 'markers',
+    category: 'terrainOrientation',
     name: { cs: 'Severka / Orientace', en: 'North Arrow / Sun' },
     desc: { cs: 'orientace ke svět. stranám', en: 'compass orientation' },
     w: 2.5, h: 2.5, keepRatio: true,
     renderSvg: (W, H, colored) => {
-      const cx = W/2, cy = H/2, r = Math.min(W, H)/2 - 3;
+      const cx = W / 2, cy = H / 2, r = Math.min(W, H) / 2 - 3;
       return `
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="${colored ? '#fffaf0' : '#ffffff'}" fill-opacity="0.85" stroke="#1e2420" stroke-width="1.1"/>
-        <polygon points="${cx},${cy-r*0.85} ${cx+r*0.24},${cy+r*0.2} ${cx},${cy}" fill="#1e2420"/>
-        <polygon points="${cx},${cy-r*0.85} ${cx-r*0.24},${cy+r*0.2} ${cx},${cy}" fill="none" stroke="#1e2420" stroke-width="1.1"/>
-        <text x="${cx}" y="${cy-r*0.95+5}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">S</text>
+        <polygon points="${cx},${cy - r * 0.85} ${cx + r * 0.24},${cy + r * 0.2} ${cx},${cy}" fill="#1e2420"/>
+        <polygon points="${cx},${cy - r * 0.85} ${cx - r * 0.24},${cy + r * 0.2} ${cx},${cy}" fill="none" stroke="#1e2420" stroke-width="1.1"/>
+        <text x="${cx}" y="${cy - r * 0.95 + 5}" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif" fill="#1e2420">S</text>
       `;
     }
   },
   {
     id: 'entrance-arrow',
     num: '→',
-    category: 'markers',
+    category: 'terrainOrientation',
     name: { cs: 'Vstup (dům / zahrada)', en: 'Entrance Arrow' },
     desc: { cs: 'označení vstupu', en: 'mark house/garden entry' },
     w: 2, h: 1, keepRatio: false,
-    renderSvg: (W, H, colored) => `
-      <line x1="2" y1="${H/2}" x2="${W-6}" y2="${H/2}" stroke="${colored ? '#b45309' : '#1e2420'}" stroke-width="2.4"/>
-      <polygon points="${W-2},${H/2} ${W-11},${H*0.18} ${W-11},${H*0.82}" fill="${colored ? '#b45309' : '#1e2420'}"/>
-    `
+    supportsCustomColor: true,
+    defaultColor: '#b45309',
+    renderSvg: (W, H, colored, item) => {
+      const col = colored ? ((item && item.customColor) || '#b45309') : '#1e2420';
+      return `
+        <line x1="2" y1="${H / 2}" x2="${W - 6}" y2="${H / 2}" stroke="${col}" stroke-width="2.4"/>
+        <polygon points="${W - 2},${H / 2} ${W - 11},${H * 0.18} ${W - 11},${H * 0.82}" fill="${col}"/>
+      `;
+    }
   }
 ];
 

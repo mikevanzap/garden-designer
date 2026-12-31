@@ -4,7 +4,33 @@
   const C = window.GD_Canvas;
 
   let toastTimer = null;
+  const COLLAPSED_CATS_KEY = 'garden_designer_collapsed_cats_v1';
   const collapsedCats = new Set();
+
+  function loadCollapsedCats() {
+    try {
+      const raw = localStorage.getItem(COLLAPSED_CATS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach(id => collapsedCats.add(id));
+          return;
+        }
+      }
+    } catch (_) { /* ignore */ }
+    // Sensible first-visit default: keep Site Analysis & Custom open, collapse the rest for a clean overview
+    window.GD_CATEGORIES.forEach(cat => {
+      if (cat.id !== 'siteAnalysis' && cat.id !== 'custom') collapsedCats.add(cat.id);
+    });
+  }
+
+  function saveCollapsedCats() {
+    try {
+      localStorage.setItem(COLLAPSED_CATS_KEY, JSON.stringify(Array.from(collapsedCats)));
+    } catch (_) { /* ignore */ }
+  }
+
+  loadCollapsedCats();
 
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -57,15 +83,27 @@
       if (items.length === 0) return;
 
       const section = document.createElement('div');
-      section.className = 'catalog-category';
-
       const isCollapsed = !query && collapsedCats.has(cat.id);
+      section.className = `catalog-category${isCollapsed ? ' is-collapsed' : ' is-open'}`;
+
       const header = document.createElement('button');
+      header.type = 'button';
       header.className = 'cat-header';
-      header.innerHTML = `<span>${S.t(cat.i18nKey)} (${items.length})</span><span>${isCollapsed ? '▸' : '▾'}</span>`;
+      header.setAttribute('aria-expanded', String(!isCollapsed));
+      header.innerHTML = `
+        <span class="cat-header-left">
+          ${cat.icon ? `<span class="cat-icon" aria-hidden="true">${cat.icon}</span>` : ''}
+          <span class="cat-title">${S.t(cat.i18nKey)}</span>
+        </span>
+        <span class="cat-header-right">
+          <span class="cat-count">${items.length}</span>
+          <span class="cat-chevron" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>
+        </span>
+      `;
       header.addEventListener('click', () => {
         if (collapsedCats.has(cat.id)) collapsedCats.delete(cat.id);
         else collapsedCats.add(cat.id);
+        saveCollapsedCats();
         renderCatalog();
       });
       section.appendChild(header);
@@ -195,6 +233,7 @@
     const canExtend = sel.kind === 'line' && !ent.closed;
     const cat = sel.kind === 'item' ? window.GD_CATALOG_MAP[ent.catalogId] : null;
     const hasThemes = !!(cat && cat.supportsColorTheme);
+    const hasZoneColors = !!((cat && cat.supportsCustomColor) || sel.kind === 'rect');
 
     document.getElementById('selTbTitle').textContent = title;
     const extBtn = document.getElementById('selExtendLine');
@@ -216,6 +255,20 @@
           btn.addEventListener('click', () => {
             const themeId = btn.getAttribute('data-theme');
             S.commit(() => { ent.colorTheme = themeId; }, 'prop');
+          });
+        });
+      } else if (hasZoneColors && window.GD_ZONE_COLORS) {
+        swEl.style.display = 'inline-flex';
+        const curColor = (ent.customColor || (cat && cat.defaultColor) || '').toLowerCase();
+        swEl.innerHTML = window.GD_ZONE_COLORS.slice(0, 7).map(c => `
+          <button type="button" class="flower-swatch-btn${c.hex.toLowerCase() === curColor ? ' active' : ''}"
+            data-color="${c.hex}" title="${c.name[lang]}"
+            style="background:${c.hex}"></button>
+        `).join('');
+        swEl.querySelectorAll('.flower-swatch-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const hex = btn.getAttribute('data-color');
+            S.commit(() => { ent.customColor = hex; }, 'prop');
           });
         });
       } else {
@@ -373,6 +426,7 @@
       const deg = Math.round(ent.rotation || 0);
       const aabb = C.getRotatedAABB(ent.x, ent.y, ent.w, ent.h, ent.rotation || 0);
       const itemCat = sel.kind === 'item' ? window.GD_CATALOG_MAP[ent.catalogId] : null;
+      const rectPreset = sel.kind === 'rect' ? (window.GD_RECT_PRESETS.find(p => p.id === ent.presetId) || window.GD_RECT_PRESETS[0]) : null;
       if (itemCat && itemCat.supportsColorTheme) {
         const curTheme = ent.colorTheme || itemCat.defaultColorTheme || 'multicolor';
         fieldsHtml += `
@@ -389,6 +443,51 @@
           </div>
         `;
       }
+      if ((itemCat && itemCat.supportsCustomColor) || sel.kind === 'rect') {
+        const defaultHex = (itemCat && itemCat.defaultColor) || (rectPreset && rectPreset.stroke) || '#475569';
+        const curHex = (ent.customColor || defaultHex).toLowerCase();
+        fieldsHtml += `
+          <div class="prop-group">
+            <div class="prop-label-row">
+              <label class="prop-label">${S.t('propColor')}</label>
+              ${sel.kind === 'rect' && ent.customColor ? `<button type="button" class="prop-reset-link" id="btnResetColor">${S.t('propColorReset')}</button>` : ''}
+            </div>
+            <div class="zone-color-row" id="inspZoneColors">
+              ${(window.GD_ZONE_COLORS || []).map(c => `
+                <button type="button" class="zone-swatch-btn${ent.customColor && c.hex.toLowerCase() === curHex ? ' active' : (!ent.customColor && sel.kind === 'item' && c.hex.toLowerCase() === curHex ? ' active' : '')}"
+                  data-color="${c.hex}" title="${c.name[lang]}"
+                  style="background:${c.hex}"></button>
+              `).join('')}
+              <label class="zone-color-picker" title="${S.t('propColorCustom')}">
+                <input id="inspCustomColor" type="color" value="${curHex}" />
+                <span class="zone-color-picker-icon">🎨</span>
+              </label>
+            </div>
+          </div>
+        `;
+      }
+      const defOp = (itemCat && itemCat.defaultOpacity !== undefined)
+        ? itemCat.defaultOpacity
+        : (rectPreset && rectPreset.defaultOpacity !== undefined ? rectPreset.defaultOpacity : 1);
+      const curOp = ent.opacity !== undefined ? ent.opacity : defOp;
+      const curOpPct = Math.round(curOp * 100);
+      fieldsHtml += `
+        <div class="prop-group">
+          <div class="prop-label-row">
+            <label class="prop-label">${S.t('propOpacity')}</label>
+            <span class="prop-value-badge" id="inspOpacityVal">${curOpPct} %</span>
+          </div>
+          <div class="opacity-row">
+            <input id="inspOpacityRange" type="range" min="10" max="100" step="5" value="${curOpPct}" />
+            <div class="opacity-presets">
+              <button type="button" class="mini-pill${curOpPct === 30 ? ' active' : ''}" data-op="30">30%</button>
+              <button type="button" class="mini-pill${curOpPct === 50 ? ' active' : ''}" data-op="50">50%</button>
+              <button type="button" class="mini-pill${curOpPct === 75 ? ' active' : ''}" data-op="75">75%</button>
+              <button type="button" class="mini-pill${curOpPct === 100 ? ' active' : ''}" data-op="100">100%</button>
+            </div>
+          </div>
+        </div>
+      `;
       fieldsHtml += `
         <div class="prop-group">
           <label class="prop-label">${S.t('propRotation')}</label>
@@ -437,9 +536,11 @@
 
       <div class="prop-group">
         <label class="prop-label">${S.t('propLayers')}</label>
-        <div class="prop-actions">
-          <button type="button" class="prop-btn" id="btnLayerUp">${S.t('bringForward')}</button>
+        <div class="prop-layer-grid">
+          <button type="button" class="prop-btn" id="btnLayerBack" title="${S.t('sendToBack')}">⤓</button>
           <button type="button" class="prop-btn" id="btnLayerDown">${S.t('sendBackward')}</button>
+          <button type="button" class="prop-btn" id="btnLayerUp">${S.t('bringForward')}</button>
+          <button type="button" class="prop-btn" id="btnLayerFront" title="${S.t('bringToFront')}">⤒</button>
         </div>
       </div>
 
@@ -557,6 +658,70 @@
         });
       }
 
+      const zoneColors = document.getElementById('inspZoneColors');
+      if (zoneColors) {
+        zoneColors.querySelectorAll('.zone-swatch-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const hex = btn.getAttribute('data-color');
+            S.commit(() => { ent.customColor = hex; }, 'prop');
+          });
+        });
+      }
+      const inspCustomColor = document.getElementById('inspCustomColor');
+      if (inspCustomColor) {
+        let colSnap = null;
+        const ensureColSnap = () => { if (!colSnap) colSnap = S.cloneProject(S.state.project); };
+        inspCustomColor.addEventListener('pointerdown', ensureColSnap);
+        inspCustomColor.addEventListener('focus', ensureColSnap);
+        inspCustomColor.addEventListener('input', () => {
+          ensureColSnap();
+          S.updateLive(() => { ent.customColor = inspCustomColor.value; }, 'live');
+        });
+        inspCustomColor.addEventListener('change', () => {
+          ent.customColor = inspCustomColor.value;
+          if (colSnap) { S.pushSnapshot(colSnap); colSnap = null; }
+          else { S.commit(() => { ent.customColor = inspCustomColor.value; }, 'prop'); }
+        });
+      }
+      const btnResetColor = document.getElementById('btnResetColor');
+      if (btnResetColor) {
+        btnResetColor.addEventListener('click', () => {
+          S.commit(() => { delete ent.customColor; }, 'prop');
+        });
+      }
+
+      const inspOpacityRange = document.getElementById('inspOpacityRange');
+      if (inspOpacityRange) {
+        let opSnap = null;
+        const ensureOpSnap = () => { if (!opSnap) opSnap = S.cloneProject(S.state.project); };
+        inspOpacityRange.addEventListener('pointerdown', ensureOpSnap);
+        inspOpacityRange.addEventListener('focus', ensureOpSnap);
+        inspOpacityRange.addEventListener('input', () => {
+          ensureOpSnap();
+          const pct = Math.max(10, Math.min(100, parseInt(inspOpacityRange.value, 10) || 100));
+          const valEl = document.getElementById('inspOpacityVal');
+          if (valEl) valEl.textContent = `${pct} %`;
+          S.updateLive(() => { ent.opacity = Math.round(pct) / 100; }, 'live');
+        });
+        inspOpacityRange.addEventListener('change', () => {
+          const pct = Math.max(10, Math.min(100, parseInt(inspOpacityRange.value, 10) || 100));
+          if (opSnap) {
+            ent.opacity = Math.round(pct) / 100;
+            S.pushSnapshot(opSnap);
+            opSnap = null;
+            renderInspector();
+          } else {
+            S.commit(() => { ent.opacity = Math.round(pct) / 100; }, 'prop');
+          }
+        });
+      }
+      document.querySelectorAll('.opacity-presets .mini-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pct = parseInt(btn.getAttribute('data-op'), 10);
+          if (!isNaN(pct)) S.commit(() => { ent.opacity = pct / 100; }, 'prop');
+        });
+      });
+
       const bindNum = (id, prop, minVal = -999) => {
         const input = document.getElementById(id);
         if (!input) return;
@@ -643,6 +808,8 @@
 
     document.getElementById('btnLayerUp').addEventListener('click', () => moveLayer(sel, 1));
     document.getElementById('btnLayerDown').addEventListener('click', () => moveLayer(sel, -1));
+    document.getElementById('btnLayerFront').addEventListener('click', () => moveLayer(sel, 'front'));
+    document.getElementById('btnLayerBack').addEventListener('click', () => moveLayer(sel, 'back'));
     document.getElementById('btnDuplicate').addEventListener('click', duplicateSelected);
     document.getElementById('btnDelete').addEventListener('click', deleteSelected);
   }
@@ -651,8 +818,12 @@
     S.commit(() => {
       const col = S.getCollection(sel.kind);
       const idx = col.findIndex(e => e.id === sel.id);
-      const next = idx + dir;
-      if (idx < 0 || next < 0 || next >= col.length) return;
+      if (idx < 0) return;
+      let next = idx;
+      if (dir === 'front') next = col.length - 1;
+      else if (dir === 'back') next = 0;
+      else next = idx + dir;
+      if (next < 0 || next >= col.length || next === idx) return;
       const [moved] = col.splice(idx, 1);
       col.splice(next, 0, moved);
     }, 'layer');
@@ -806,6 +977,23 @@
     });
 
     document.getElementById('catalogSearch').addEventListener('input', renderCatalog);
+
+    const btnExpandAll = document.getElementById('btnExpandAllCats');
+    const btnCollapseAll = document.getElementById('btnCollapseAllCats');
+    if (btnExpandAll) {
+      btnExpandAll.addEventListener('click', () => {
+        collapsedCats.clear();
+        saveCollapsedCats();
+        renderCatalog();
+      });
+    }
+    if (btnCollapseAll) {
+      btnCollapseAll.addEventListener('click', () => {
+        window.GD_CATEGORIES.forEach(cat => collapsedCats.add(cat.id));
+        saveCollapsedCats();
+        renderCatalog();
+      });
+    }
 
     // Floating selection toolbar buttons
     document.getElementById('selExtendLine').addEventListener('click', () => {

@@ -392,12 +392,17 @@ window.GD_Canvas = (function () {
         transform: `translate(${cx}, ${cy}) rotate(${r.rotation || 0}) translate(${-r.w * PX / 2}, ${-r.h * PX / 2})`
       }, rectsLayer);
 
+      const effOpacity = r.opacity !== undefined ? r.opacity : (preset.defaultOpacity !== undefined ? preset.defaultOpacity : 1);
+      const useCustomCol = colored && !!r.customColor;
+
       el('rect', {
         x: 0, y: 0,
         width: r.w * PX, height: r.h * PX,
-        fill: getRectFill(preset, colored),
-        stroke: colored ? preset.stroke : '#1e2420',
-        'stroke-width': Math.max(1.4, preset.strokeWidth * PX * 0.45)
+        fill: useCustomCol ? r.customColor : getRectFill(preset, colored),
+        'fill-opacity': useCustomCol ? 0.35 : undefined,
+        stroke: useCustomCol ? r.customColor : (colored ? preset.stroke : '#1e2420'),
+        'stroke-width': Math.max(1.4, preset.strokeWidth * PX * 0.45),
+        opacity: effOpacity
       }, g);
 
       if (r.label) {
@@ -556,13 +561,15 @@ window.GD_Canvas = (function () {
       el('rect', { x: 0, y: 0, width: wPx, height: hPx, fill: 'transparent' }, g);
 
       // Render nested SVG scaled precisely to wPx x hPx
-      // Dynamic-scale symbols (fences, walls, hedges, paths, slopes) adapt pattern repeats smoothly to item.w / item.h!
+      // Dynamic-scale symbols (fences, walls, hedges, paths, slopes, zones) adapt pattern repeats smoothly to item.w / item.h!
       const vbW = Math.max(16, (cat.dynamicScale ? item.w : cat.w) * 20);
       const vbH = Math.max(16, (cat.dynamicScale ? item.h : cat.h) * 20);
+      const effOpacity = item.opacity !== undefined ? item.opacity : (cat.defaultOpacity !== undefined ? cat.defaultOpacity : 1);
       const innerSvg = el('svg', {
         x: 0, y: 0, width: wPx, height: hPx,
         viewBox: `0 0 ${vbW} ${vbH}`,
         preserveAspectRatio: 'none',
+        opacity: effOpacity < 1 ? effOpacity : undefined,
         'pointer-events': 'none'
       }, g);
       innerSvg.innerHTML = cat.renderSvg(vbW, vbH, colored, item);
@@ -915,8 +922,9 @@ window.GD_Canvas = (function () {
       const cat = window.GD_CATALOG_MAP[item.catalogId];
       if (!cat) continue;
       const themeId = item.colorTheme || '';
+      const customCol = item.customColor || '';
       const customLbl = (item.label || '').trim();
-      const key = `${item.catalogId}|${themeId}|${customLbl}`;
+      const key = `${item.catalogId}|${themeId}|${customCol}|${customLbl}`;
       if (!itemGroups.has(key)) {
         let name = customLbl || cat.name[lang] || cat.name.cs;
         if (cat.supportsColorTheme && themeId) {
@@ -952,23 +960,28 @@ window.GD_Canvas = (function () {
     for (const r of p.rects) {
       const pr = window.GD_RECT_PRESETS.find(x => x.id === r.presetId) || window.GD_RECT_PRESETS[0];
       const name = (r.label || '').trim() || S.t(pr.i18nKey);
-      const key = `${r.presetId}|${name}`;
+      const customCol = r.customColor || '';
+      const key = `${r.presetId}|${customCol}|${name}`;
       if (!rectGroups.has(key)) {
-        rectGroups.set(key, { preset: pr, name, count: 0, area: 0, w: r.w, h: r.h });
+        rectGroups.set(key, { preset: pr, customColor: customCol, name, count: 0, area: 0, w: r.w, h: r.h });
       }
       const grp = rectGroups.get(key);
       grp.count += 1;
       grp.area += r.w * r.h;
     }
     rectGroups.forEach(g => {
-      const fill = colored ? g.preset.fill : '#ffffff';
-      const stroke = colored ? g.preset.stroke : '#1e2420';
+      const useCustomCol = colored && !!g.customColor;
+      const fill = useCustomCol ? g.customColor : (colored ? g.preset.fill : '#ffffff');
+      const fillOp = useCustomCol ? ' fill-opacity="0.35"' : '';
+      const stroke = useCustomCol ? g.customColor : (colored ? g.preset.stroke : '#1e2420');
       let inner = '';
-      if (g.preset.pattern === 'hatch') inner = '<line x1="2" y1="22" x2="14" y2="2" stroke="#666" stroke-width="1"/><line x1="12" y1="22" x2="24" y2="2" stroke="#666" stroke-width="1"/><line x1="22" y1="22" x2="34" y2="2" stroke="#666" stroke-width="1"/>';
-      else if (g.preset.pattern === 'deck') inner = '<line x1="2" y1="9" x2="34" y2="9" stroke="#8b643c" stroke-width="0.9"/><line x1="2" y1="15" x2="34" y2="15" stroke="#8b643c" stroke-width="0.9"/>';
-      else if (g.preset.pattern === 'wet') inner = '<line x1="5" y1="9" x2="20" y2="9" stroke="#3a7ca5" stroke-width="1.2"/><line x1="14" y1="15" x2="30" y2="15" stroke="#3a7ca5" stroke-width="1.2"/>';
-      else if (g.preset.pattern === 'dry') inner = '<circle cx="10" cy="9" r="1.4" fill="#9c7936"/><circle cx="22" cy="14" r="1.4" fill="#9c7936"/><circle cx="28" cy="8" r="1.4" fill="#9c7936"/>';
-      const iconSvg = `<svg viewBox="0 0 36 24"><rect x="2" y="2" width="32" height="20" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>${inner}</svg>`;
+      if (!useCustomCol) {
+        if (g.preset.pattern === 'hatch') inner = '<line x1="2" y1="22" x2="14" y2="2" stroke="#666" stroke-width="1"/><line x1="12" y1="22" x2="24" y2="2" stroke="#666" stroke-width="1"/><line x1="22" y1="22" x2="34" y2="2" stroke="#666" stroke-width="1"/>';
+        else if (g.preset.pattern === 'deck') inner = '<line x1="2" y1="9" x2="34" y2="9" stroke="#8b643c" stroke-width="0.9"/><line x1="2" y1="15" x2="34" y2="15" stroke="#8b643c" stroke-width="0.9"/>';
+        else if (g.preset.pattern === 'wet') inner = '<line x1="5" y1="9" x2="20" y2="9" stroke="#3a7ca5" stroke-width="1.2"/><line x1="14" y1="15" x2="30" y2="15" stroke="#3a7ca5" stroke-width="1.2"/>';
+        else if (g.preset.pattern === 'dry') inner = '<circle cx="10" cy="9" r="1.4" fill="#9c7936"/><circle cx="22" cy="14" r="1.4" fill="#9c7936"/><circle cx="28" cy="8" r="1.4" fill="#9c7936"/>';
+      }
+      const iconSvg = `<svg viewBox="0 0 36 24"><rect x="2" y="2" width="32" height="20" rx="2" fill="${fill}"${fillOp} stroke="${stroke}" stroke-width="1.6"/>${inner}</svg>`;
       const meta = g.count > 1
         ? `${g.area.toFixed(1)} m²`
         : `${fmt(g.w)} × ${fmt(g.h)} m (${g.area.toFixed(1)} m²)`;
@@ -1117,6 +1130,8 @@ window.GD_Canvas = (function () {
         rotation: 0,
         label: '',
         colorTheme: cat.defaultColorTheme || undefined,
+        customColor: cat.defaultColor || undefined,
+        opacity: cat.defaultOpacity !== undefined ? cat.defaultOpacity : undefined,
         keepRatio: !!cat.keepRatio,
         locked: false
       });
@@ -1660,6 +1675,7 @@ window.GD_Canvas = (function () {
             presetId: preset.id,
             x: r.x, y: r.y, w: r.w, h: r.h,
             rotation: 0,
+            opacity: preset.defaultOpacity !== undefined ? preset.defaultOpacity : undefined,
             label: preset.defaultLabel[S.state.lang] || preset.defaultLabel.cs,
             locked: false
           });
